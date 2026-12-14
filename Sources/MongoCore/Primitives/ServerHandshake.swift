@@ -99,7 +99,7 @@ extension ServerHandshake {
     /// mongod started with `--readOnly`, and is *not* set for replica-set secondaries.
     ///
     /// Checking only `readOnly` therefore treats a secondary as writable whenever
-    /// `slaveOk` allows it into the pool, so writes are routed to a node that has just
+    /// `secondaryOk` allows it into the pool, so writes are routed to a node that has just
     /// been demoted and fail with `NotWritablePrimary` (code 10107) after a failover.
     public var isWritable: Bool {
         readOnly != true && ismaster

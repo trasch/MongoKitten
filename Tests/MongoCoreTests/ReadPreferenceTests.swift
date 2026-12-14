@@ -84,6 +84,12 @@ final class ReadPreferenceTests: XCTestCase {
         XCTAssertNil(document["$readPreference"])
     }
 
+    @available(*, deprecated, message: "checks the deprecated alias")
+    func testSecondaryOkFlagAlias() {
+        XCTAssertEqual(OpQueryFlags.slaveOk, OpQueryFlags.secondaryOk)
+        XCTAssertTrue(OpQueryFlags(rawValue: 1 << 2).contains(.secondaryOk))
+    }
+
     func testPreferenceDocumentShape() {
         XCTAssertEqual(ReadPreference.secondary.document["mode"] as? String, "secondary")
         XCTAssertEqual(ReadPreference.nearest.document["mode"] as? String, "nearest")

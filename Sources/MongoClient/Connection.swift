@@ -109,8 +109,15 @@ public final actor MongoConnection: Sendable {
     public nonisolated var eventLoop: EventLoop { return channel.eventLoop }
     public var allocator: ByteBufferAllocator { return channel.allocator }
 
-    /// Whether this connection is a slaveOk connection, meaning it can read from secondaries
-    public let slaveOk = ManagedAtomic(false)
+    /// Whether this connection may read from secondaries.
+    ///
+    /// MongoDB renamed the `slaveOk` flag to `secondaryOk`; the old name is
+    /// kept as a deprecated alias.
+    public let secondaryOk = ManagedAtomic(false)
+
+    /// - Deprecated: MongoDB renamed `slaveOk` to `secondaryOk`.
+    @available(*, deprecated, renamed: "secondaryOk")
+    public nonisolated var slaveOk: ManagedAtomic<Bool> { secondaryOk }
 
     /// The read preference sent with read commands on this connection.
     ///

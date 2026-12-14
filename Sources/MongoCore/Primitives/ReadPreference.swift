@@ -3,7 +3,7 @@ import BSON
 /// How read operations choose the member that serves them.
 ///
 /// OP_MSG carries the mode in the command document as `$readPreference`;
-/// OP_QUERY used the `slaveOk` flag for the same purpose. Drivers send the
+/// OP_QUERY used the `SecondaryOk` flag (then named `SlaveOk`). Drivers send the
 /// field with every read that is not `primary`, which is what makes the mode
 /// visible to the server and to a `mongos`, which routes by it.
 ///
@@ -94,7 +94,7 @@ extension Document {
     /// read and the preference allows a secondary.
     ///
     /// OP_MSG carries the read preference as a field in the command instead of
-    /// the `slaveOk` bit that OP_QUERY used.
+    /// the `SecondaryOk` bit that OP_QUERY used.
     public mutating func applyReadPreference(_ readPreference: ReadPreference) {
         guard let command = keys.first,
               readPreference.supportsSecondaryRead(command: command)

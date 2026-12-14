@@ -34,7 +34,7 @@ public struct ClusterState {
 ///   - Connection health monitoring via heartbeats
 ///   - Graceful connection cleanup on shutdown
 ///
-/// - **Read Preference Handling**: Supports configuring read preferences via the `slaveOk` property to enable reads from secondary nodes
+/// - **Read Preference Handling**: Supports configuring read preferences via the `readPreference` property (formerly `slaveOk`) to enable reads from secondary nodes
 ///   in a replica set.
 ///
 /// - **Heartbeat Monitoring**: Regularly checks server status via heartbeats (configurable via `heartbeatFrequency`).
@@ -74,7 +74,7 @@ public struct ClusterState {
 /// )
 ///
 /// // Configure read preference
-/// cluster.slaveOk = true
+/// cluster.readPreference = .secondaryPreferred
 ///
 /// // Adjust heartbeat frequency
 /// cluster.heartbeatFrequency = .seconds(5)
@@ -185,9 +185,19 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
     ///
     /// Shorthand for ``readPreference``: `true` is
     /// ``ReadPreference/secondaryPreferred``, `false` is ``ReadPreference/primary``.
-    public var slaveOk: Bool {
+    ///
+    /// MongoDB renamed the flag to `secondaryOk`; the old name is kept as a
+    /// deprecated alias.
+    public var secondaryOk: Bool {
         get { readPreference.allowsSecondaryReads }
         set { readPreference = newValue ? .secondaryPreferred : .primary }
+    }
+
+    /// - Deprecated: MongoDB renamed `slaveOk` to `secondaryOk`.
+    @available(*, deprecated, renamed: "secondaryOk")
+    public var slaveOk: Bool {
+        get { secondaryOk }
+        set { secondaryOk = newValue }
     }
 
     /// How read queries choose the member that serves them.
@@ -204,7 +214,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
 
             for connection in pool {
                 connection.connection.readPreference = newValue
-                connection.connection.slaveOk.store(newValue.allowsSecondaryReads, ordering: .relaxed)
+                connection.connection.secondaryOk.store(newValue.allowsSecondaryReads, ordering: .relaxed)
             }
         }
     }
@@ -484,7 +494,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
                 sessionManager: sessionManager
             )
             connection.readPreference = self.readPreference
-            connection.slaveOk.store(slaveOk, ordering: .relaxed)
+            connection.secondaryOk.store(secondaryOk, ordering: .relaxed)
             await connection.setMetricsEnabled(to: self.isMetricsEnabled)
             await connection.setHandshakeTracingEnabled(to: self.isHandshakeTracingEnabled)
 
@@ -583,7 +593,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
             }
 
             let unwritable = writable && !handshakeResult.isWritable
-            let unreadable = !self.slaveOk && !handshakeResult.ismaster
+            let unreadable = !self.secondaryOk && !handshakeResult.ismaster
 
             if unwritable || unreadable {
                 continue nextConnection
@@ -605,7 +615,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
                     // There's no satisfying this request with an existing connection
                     return try await self._createExtraConnection(forRequest: request)
                 } else {
-                    return try await self._getConnection(writable: request.requirements.contains(.writable) || !slaveOk)
+                    return try await self._getConnection(writable: request.requirements.contains(.writable) || !secondaryOk)
                 }
             } catch {
                 attempts -= 1
@@ -657,7 +667,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
             }
 
             let unwritable = writable && !handshake.isWritable
-            let unreadable = !self.slaveOk && !handshake.ismaster
+            let unreadable = !self.secondaryOk && !handshake.ismaster
 
             // check if the connection matches our requirements, if not we recursively try again for the next undiscovered host in our list
             if unwritable || unreadable {

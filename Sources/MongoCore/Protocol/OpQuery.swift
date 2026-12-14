@@ -12,8 +12,14 @@ public struct OpQueryFlags: OptionSet, Sendable {
     /// Tailable cursors are not closed when the last data is received.
     public static let tailableCursor = OpQueryFlags(rawValue: 1 << 1)
     
-    /// This option allows querying a replica slave.
-    public static let slaveOk = OpQueryFlags(rawValue: 1 << 2)
+    /// Allow a query to be served by a replica-set secondary.
+    ///
+    /// Named `SlaveOk` in the original wire-protocol documentation.
+    public static let secondaryOk = OpQueryFlags(rawValue: 1 << 2)
+
+    /// - Deprecated: MongoDB renamed `slaveOk` to `secondaryOk`.
+    @available(*, deprecated, renamed: "secondaryOk")
+    public static let slaveOk = OpQueryFlags.secondaryOk
     
     /// Only for internal replication use
     // static let oplogReplay = Self(rawValue: 1 << 3)
