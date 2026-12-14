@@ -181,16 +181,35 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
         return .connected(connectionCount: connectionCount)
     }
 
-    /// When set to true, read queries are also executed on slave instances of MongoDB
+    /// When set to true, read queries may also be executed on secondary instances of MongoDB.
     ///
-    /// - Note: This is not thread safe outside of the cluster's eventloop
-    public var slaveOk = false {
-        didSet {
+    /// Shorthand for ``readPreference``: `true` is
+    /// ``ReadPreference/secondaryPreferred``, `false` is ``ReadPreference/primary``.
+    public var slaveOk: Bool {
+        get { readPreference.allowsSecondaryReads }
+        set { readPreference = newValue ? .secondaryPreferred : .primary }
+    }
+
+    /// How read queries choose the member that serves them.
+    ///
+    /// The preference is sent to the server with every read command
+    /// (`$readPreference`), which is what allows a read that ends up on a
+    /// secondary to succeed; it also decides whether secondaries are accepted
+    /// into the pool. Setting it updates the existing pooled connections, new
+    /// connections pick it up when they are created.
+    public var readPreference: ReadPreference {
+        get { lock.withLock { _readPreference } }
+        set {
+            lock.withLockVoid { _readPreference = newValue }
+
             for connection in pool {
-                connection.connection.slaveOk.store(self.slaveOk, ordering: .relaxed)
+                connection.connection.readPreference = newValue
+                connection.connection.slaveOk.store(newValue.allowsSecondaryReads, ordering: .relaxed)
             }
         }
     }
+
+    private var _readPreference: ReadPreference = .primary
 
     /// Whether metrics are enabled. When enabled, metrics will be collected for queries using the `Metrics` library.
     /// Setting this property will also update all existing pooled connections.
@@ -258,6 +277,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
         self._settings = settings
         self._pool = []
         self._hosts = Set(settings.hosts)
+        self._readPreference = settings.readPreference
         self.logger = logger
         self.group = eventLoopGroup
     }
@@ -463,6 +483,7 @@ public final class MongoCluster: MongoConnectionPool, @unchecked Sendable {
                 resolver: self.dns,
                 sessionManager: sessionManager
             )
+            connection.readPreference = self.readPreference
             connection.slaveOk.store(slaveOk, ordering: .relaxed)
             await connection.setMetricsEnabled(to: self.isMetricsEnabled)
             await connection.setHandshakeTracingEnabled(to: self.isHandshakeTracingEnabled)

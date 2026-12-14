@@ -233,6 +233,12 @@ extension MongoConnection {
 
         command.appendValue(namespace.databaseName, forKey: "$db")
 
+        // A transaction may only read from the primary, so the preference is
+        // not applied there.
+        if transaction == nil {
+            command.applyReadPreference(readPreference)
+        }
+
         if let id = sessionId?.id {
             logMetadata["mongo-session-id"] = .string(id.data.base64EncodedString())
             command.appendValue([

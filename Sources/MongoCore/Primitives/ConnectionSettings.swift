@@ -120,6 +120,14 @@ public struct ConnectionSettings: Equatable, Sendable {
     
     public var queryParameters: [String: String]
 
+    /// How read operations choose the member that serves them.
+    ///
+    /// Defaults to ``ReadPreference/primary``; the `readPreference` option of a
+    /// connection string sets it as well. The preference is sent to the server
+    /// with every read command, which is what allows a read on a secondary to
+    /// succeed at all (`secondaryPreferred`, `secondary` and `nearest`).
+    public var readPreference: ReadPreference = .primary
+
     /// Initializes a new connection settings instacen.
     ///
     /// - parameter authentication: See `ConnectionSettings.Authentication`
@@ -132,7 +140,7 @@ public struct ConnectionSettings: Equatable, Sendable {
     /// - parameter connectTimeout: See `ConnectionSettings.connectTimeout`
     /// - parameter socketTimeout: See `ConnectionSettings.socketTimeout`
     /// - parameter applicationName: The application name is printed to the mongod logs upon establishing the connection. It is also recorded in the slow query logs and profile collections.
-    public init(authentication: Authentication, authenticationSource: String? = nil, hosts: [Host], targetDatabase: String? = nil, useSSL: Bool = false, verifySSLCertificates: Bool = true, maximumNumberOfConnections: Int = 1, connectTimeout: TimeInterval = 300, socketTimeout: TimeInterval = 300, applicationName: String? = nil) {
+    public init(authentication: Authentication, authenticationSource: String? = nil, hosts: [Host], targetDatabase: String? = nil, useSSL: Bool = false, verifySSLCertificates: Bool = true, maximumNumberOfConnections: Int = 1, connectTimeout: TimeInterval = 300, socketTimeout: TimeInterval = 300, applicationName: String? = nil, readPreference: ReadPreference = .primary) {
         self.authentication = authentication
         self.authenticationSource = authenticationSource
         self.hosts = hosts
@@ -145,6 +153,7 @@ public struct ConnectionSettings: Equatable, Sendable {
         self.applicationName = applicationName
         self.isSRV = false
         self.queryParameters = [:]
+        self.readPreference = readPreference
     }
     
     /// Initializes a new connection settings instacen.
@@ -159,7 +168,7 @@ public struct ConnectionSettings: Equatable, Sendable {
     /// - parameter connectTimeout: See `ConnectionSettings.connectTimeout`
     /// - parameter socketTimeout: See `ConnectionSettings.socketTimeout`
     /// - parameter applicationName: The application name is printed to the mongod logs upon establishing the connection. It is also recorded in the slow query logs and profile collections.
-    public init(authentication: Authentication, authenticationSource: String? = nil, srvHostname: String, targetDatabase: String? = nil, maximumNumberOfConnections: Int = 1, connectTimeout: TimeInterval = 300, socketTimeout: TimeInterval = 300, applicationName: String? = nil) {
+    public init(authentication: Authentication, authenticationSource: String? = nil, srvHostname: String, targetDatabase: String? = nil, maximumNumberOfConnections: Int = 1, connectTimeout: TimeInterval = 300, socketTimeout: TimeInterval = 300, applicationName: String? = nil, readPreference: ReadPreference = .primary) {
         self.authentication = authentication
         self.authenticationSource = authenticationSource
         self.hosts = [Host(srvHost: srvHostname)]
@@ -172,6 +181,7 @@ public struct ConnectionSettings: Equatable, Sendable {
         self.applicationName = applicationName
         self.isSRV = true
         self.queryParameters = [:]
+        self.readPreference = readPreference
     }
 
     /// Parses the given `uri` into the ConnectionSettings
@@ -242,7 +252,12 @@ public struct ConnectionSettings: Equatable, Sendable {
         }
         
         self.queryParameters = queries
-        
+
+        if let readPreference = queries["readPreference"],
+           let preference = ReadPreference(connectionStringValue: readPreference) {
+            self.readPreference = preference
+        }
+
         // Parse the authentication details, if included
         if uriContainsAuthenticationDetails {
             let authenticationString = parts[0]

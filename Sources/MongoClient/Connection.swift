@@ -112,6 +112,17 @@ public final actor MongoConnection: Sendable {
     /// Whether this connection is a slaveOk connection, meaning it can read from secondaries
     public let slaveOk = ManagedAtomic(false)
 
+    /// The read preference sent with read commands on this connection.
+    ///
+    /// ``MongoCluster`` keeps this in sync with the cluster's preference; a
+    /// standalone connection starts with the one from its ``ConnectionSettings``.
+    public nonisolated var readPreference: ReadPreference {
+        get { ReadPreference(atomicValue: readPreferenceStorage.load(ordering: .relaxed)) }
+        set { readPreferenceStorage.store(newValue.atomicValue, ordering: .relaxed) }
+    }
+
+    private nonisolated let readPreferenceStorage = ManagedAtomic<UInt8>(ReadPreference.primary.atomicValue)
+
     internal func nextRequestId() -> Int32 {
         return currentRequestId.loadThenWrappingIncrement(ordering: .relaxed)
     }
@@ -228,6 +239,7 @@ public final actor MongoConnection: Sendable {
             context: context,
             sessionManager: sessionManager
         )
+        connection.readPreference = settings.readPreference
 
         try await connection.authenticate(
             clientDetails: clientDetails,
@@ -372,4 +384,31 @@ public final actor MongoConnection: Sendable {
     deinit {
         channel.close(mode: .all, promise: nil)
     }
+}
+
+// MARK: - Atomic storage
+
+extension ReadPreference {
+
+    /// Compact representation for the atomic storage on a connection.
+    fileprivate var atomicValue: UInt8 {
+        switch self {
+        case .primary: return 0
+        case .primaryPreferred: return 1
+        case .secondary: return 2
+        case .secondaryPreferred: return 3
+        case .nearest: return 4
+        }
+    }
+
+    fileprivate init(atomicValue: UInt8) {
+        switch atomicValue {
+        case 1: self = .primaryPreferred
+        case 2: self = .secondary
+        case 3: self = .secondaryPreferred
+        case 4: self = .nearest
+        default: self = .primary
+        }
+    }
+
 }
